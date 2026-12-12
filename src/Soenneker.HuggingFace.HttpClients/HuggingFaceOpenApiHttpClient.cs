@@ -13,6 +13,8 @@ namespace Soenneker.HuggingFace.HttpClients;
 
 public sealed class HuggingFaceOpenApiHttpClient : IHuggingFaceOpenApiHttpClient
 {
+    private readonly string _httpClientCacheKey = $"{nameof(HuggingFaceOpenApiHttpClient)}:{Guid.NewGuid():N}";
+
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
 
@@ -26,7 +28,7 @@ public sealed class HuggingFaceOpenApiHttpClient : IHuggingFaceOpenApiHttpClient
 
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
-        return _httpClientCache.Get(nameof(HuggingFaceOpenApiHttpClient), (config: _config, baseUrl: _config["HuggingFace:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
+        return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["HuggingFace:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
         {
             var apiKey = state.config.GetValueStrict<string>("HuggingFace:ApiKey");
             string authHeaderName = state.config["HuggingFace:AuthHeaderName"] ?? "Authorization";
@@ -46,11 +48,11 @@ public sealed class HuggingFaceOpenApiHttpClient : IHuggingFaceOpenApiHttpClient
 
     public void Dispose()
     {
-        _httpClientCache.RemoveSync(nameof(HuggingFaceOpenApiHttpClient));
+        _httpClientCache.RemoveSync(_httpClientCacheKey);
     }
 
     public ValueTask DisposeAsync()
     {
-        return _httpClientCache.Remove(nameof(HuggingFaceOpenApiHttpClient));
+        return _httpClientCache.Remove(_httpClientCacheKey);
     }
 }
