@@ -30,7 +30,7 @@ public sealed class HuggingFaceOpenApiHttpClient : IHuggingFaceOpenApiHttpClient
     {
         return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["HuggingFace:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
         {
-            var apiKey = state.config.GetValueStrict<string>("HuggingFace:ApiKey");
+            var apiKey = state.config.GetStringStrict("HuggingFace:ApiKey");
             string authHeaderName = state.config["HuggingFace:AuthHeaderName"] ?? "Authorization";
             string authHeaderValueTemplate = state.config["HuggingFace:AuthHeaderValueTemplate"] ?? "Bearer {token}";
             string authHeaderValue = authHeaderValueTemplate.Replace("{token}", apiKey, StringComparison.Ordinal);
