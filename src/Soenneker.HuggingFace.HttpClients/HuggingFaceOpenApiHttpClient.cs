@@ -13,12 +13,17 @@ namespace Soenneker.HuggingFace.HttpClients;
 
 public sealed class HuggingFaceOpenApiHttpClient : IHuggingFaceOpenApiHttpClient
 {
-    private readonly string _httpClientCacheKey = $"{nameof(HuggingFaceOpenApiHttpClient)}:{Guid.NewGuid():N}";
+    private const string _cacheKeyPrefix = nameof(HuggingFaceOpenApiHttpClient) + ":";
+    private readonly string _httpClientCacheKey = string.Create(_cacheKeyPrefix.Length + 32, Guid.NewGuid(), static (buffer, id) =>
+    {
+        _cacheKeyPrefix.AsSpan().CopyTo(buffer);
+        id.TryFormat(buffer[_cacheKeyPrefix.Length..], out _, "N");
+    });
 
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
 
-    private const string _prodBaseUrl = "https://huggingface.co";
+    private static readonly Uri _prodBaseAddress = new("https://huggingface.co");
 
     public HuggingFaceOpenApiHttpClient(IHttpClientCache httpClientCache, IConfiguration config)
     {
@@ -28,16 +33,17 @@ public sealed class HuggingFaceOpenApiHttpClient : IHuggingFaceOpenApiHttpClient
 
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
-        return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["HuggingFace:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
+        return _httpClientCache.Get(_httpClientCacheKey, _config, static config =>
         {
-            var apiKey = state.config.GetStringStrict("HuggingFace:ApiKey");
-            string authHeaderName = state.config["HuggingFace:AuthHeaderName"] ?? "Authorization";
-            string authHeaderValueTemplate = state.config["HuggingFace:AuthHeaderValueTemplate"] ?? "Bearer {token}";
-            string authHeaderValue = authHeaderValueTemplate.Replace("{token}", apiKey, StringComparison.Ordinal);
+            string? baseUrl = config["HuggingFace:ClientBaseUrl"];
+            var apiKey = config.GetStringStrict("HuggingFace:ApiKey");
+            string authHeaderName = config["HuggingFace:AuthHeaderName"] ?? "Authorization";
+            string? template = config["HuggingFace:AuthHeaderValueTemplate"];
+            string authHeaderValue = template is null ? "Bearer " + apiKey : template.Replace("{token}", apiKey, StringComparison.Ordinal);
 
             return new HttpClientOptions
             {
-                BaseAddress = new Uri(state.baseUrl),
+                BaseAddress = baseUrl is null ? _prodBaseAddress : new Uri(baseUrl),
                 DefaultRequestHeaders = new Dictionary<string, string>
                 {
                     {authHeaderName, authHeaderValue},
